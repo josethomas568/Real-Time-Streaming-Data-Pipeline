@@ -10,19 +10,22 @@ This project demonstrates an end-to-end real-time data engineering architecture.
 * **Message Broker:** Apache Kafka
 * **Stream Processing:** Apache Spark (Structured Streaming)
 * **Data Source:** NewsAPI (REST)
-* **Deployment/Environment:** (e.g., Local / Databricks / Google Cloud)
+* **NLP:** spaCy `en_core_web_sm` named-entity recognition
+* **LLM Enrichment:** Groq (Llama 3.1 8B)
+* **Environment:** Google Colab, one notebook
 
 ## Pipeline Methodology
-1. **Data Ingestion (Producers):** A custom Python Kafka producer connects to the NewsAPI, fetching live articles and publishing the raw JSON payloads to a dedicated Kafka topic.
-2. **Stream Processing:** Apache Spark subscribes to the Kafka topic, reading the data as a continuous stream. 
-3. **Data Transformations:** The Spark Structured Streaming engine applies real-time schema enforcement, cleans the text, and extracts key metadata (e.g., publication timestamps, source domains, author names).
-4. **Sink/Storage:** The processed data frames are continuously written to a downstream sink for querying and visualization.
+1. **Ingestion:** A Python producer polls NewsAPI every 60 seconds, skips URLs it has already sent, and publishes each article as JSON to Kafka `topic1`.
+2. **Stream processing:** Spark Structured Streaming reads `topic1`, applies a schema, and runs spaCy to find named entities (people, organizations, places, events and others).
+3. **Aggregation:** Spark keeps a running count per entity and writes the top 10 to Kafka `topic2` on every 60-second trigger.
+4. **Visualization:** A consumer reads `topic2` and draws bar charts at 15, 30, 45 and 60 minutes.
+5. **Enrichment:** An LLM writes one or two sentences on why each entity could be in the news. The model does not see the articles, so treat this text as a guess, not as a fact.
 
 ## How to Run
-1. Start the Zookeeper and Kafka server instances.
-2. Add your `NEWS_API_KEY` to the environment variables.
-3. Run the Kafka producer script: `python news_producer.py`
-4. Submit the Spark streaming job: `spark-submit spark_streaming_consumer.py`
+1. Open `Spark_Structured_Streaming.ipynb` in Google Colab.
+2. Get free keys from [NewsAPI](https://newsapi.org/register) and [Groq](https://console.groq.com), and paste them in the two key cells. Do not commit them.
+3. Set `NEWS_QUERY` to a topic.
+4. Run the cells in order. The notebook installs the packages, starts Kafka in KRaft mode (no Zookeeper), and starts the producer and the Spark job. A full run takes about 60 minutes because of the timed charts.
 
 ---
 Developed as a demonstration of real-time data engineering and distributed processing capabilities.
