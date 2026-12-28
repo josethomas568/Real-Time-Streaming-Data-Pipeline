@@ -1,28 +1,31 @@
-# Real-Time News Data Pipeline: Spark Structured Streaming & Kafka
+# Live news streaming with Kafka and Spark
 
-A scalable, fault-tolerant streaming data pipeline designed to ingest, process, and analyze live news feeds using Apache Kafka and Apache Spark Structured Streaming.
+This pipeline reads live news, finds the people, places and organizations in it, and keeps a running top 10.
 
-## Project Overview
-This project demonstrates an end-to-end real-time data engineering architecture. It connects to the live NewsAPI, streams the incoming JSON payloads through an Apache Kafka message broker, and processes the continuous data stream using Spark Structured Streaming to extract real-time insights from global news cycles.
+```
+NewsAPI → Kafka → Spark Structured Streaming (spaCy) → Kafka → charts → LLM summaries
+```
 
-## Tech Stack & Architecture
-* **Language:** Python
-* **Message Broker:** Apache Kafka
-* **Stream Processing:** Apache Spark (Structured Streaming)
-* **Data Source:** NewsAPI (REST)
-* **Deployment/Environment:** (e.g., Local / Databricks / Google Cloud)
+A one-hour run on news about "Hollywood" gave this result:
 
-## Pipeline Methodology
-1. **Data Ingestion (Producers):** A custom Python Kafka producer connects to the NewsAPI, fetching live articles and publishing the raw JSON payloads to a dedicated Kafka topic.
-2. **Stream Processing:** Apache Spark subscribes to the Kafka topic, reading the data as a continuous stream. 
-3. **Data Transformations:** The Spark Structured Streaming engine applies real-time schema enforcement, cleans the text, and extracts key metadata (e.g., publication timestamps, source domains, author names).
-4. **Sink/Storage:** The processed data frames are continuously written to a downstream sink for querying and visualization.
+![Top 10 names in the news after 60 minutes](figures/top10_entities_60min.png)
 
-## How to Run
-1. Start the Zookeeper and Kafka server instances.
-2. Add your `NEWS_API_KEY` to the environment variables.
-3. Run the Kafka producer script: `python news_producer.py`
-4. Submit the Spark streaming job: `spark-submit spark_streaming_consumer.py`
+## How it works
 
----
-Developed as a demonstration of real-time data engineering and distributed processing capabilities.
+1. **Collect:** a Python producer gets articles from NewsAPI every 60 seconds and sends them to a Kafka topic.
+2. **Process:** a Spark Structured Streaming job reads the topic, finds named entities with spaCy, and counts them.
+3. **Publish:** the job sends the top 10 to a second Kafka topic after each batch.
+4. **Show:** a consumer draws a chart at 15, 30, 45 and 60 minutes.
+5. **Explain:** Llama 3.1, through Groq, writes one or two sentences about why each name is in the news.
+
+## Limits
+
+- The free NewsAPI plan allows few requests, so the counts are small. The top names in the run above appear 3 times.
+- The language model sees only the name and not the article. Some of its explanations are wrong, so do not use them as facts. The fix is to send it the article text.
+- Kafka and Spark run on one machine. This shows the design and is not a test of scale.
+
+## Run it
+
+Open `Spark_Structured_Streaming.ipynb` in Google Colab and run the cells in order. The notebook installs Kafka 3.7.1 (without ZooKeeper), Java 17, PySpark and spaCy.
+
+You need two free keys: one from [NewsAPI](https://newsapi.org/register) and one from [Groq](https://console.groq.com). A full run takes about one hour, because of the chart snapshots.
